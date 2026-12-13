@@ -1,71 +1,107 @@
 using System;
+using System.Collections.Generic;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace BuildCheck
 {
     public partial class Form1 : Form
     {
+        private PCBuild currentBuild = new PCBuild();
+
         public Form1()
         {
             InitializeComponent();
+            LoadParts();
 
-            // Sample choices and prices for the first version.
-            cpuBox.Items.Add("CPU A - $150");
-            cpuBox.Items.Add("CPU B - $200");
-
-            motherboardBox.Items.Add("Motherboard A - $100");
-            motherboardBox.Items.Add("Motherboard B - $140");
-
-            ramBox.Items.Add("16 GB RAM - $40");
-            ramBox.Items.Add("32 GB RAM - $70");
-
-            // Index 0 selects the first item.
+            // Start with one part selected in every category.
             cpuBox.SelectedIndex = 0;
             motherboardBox.SelectedIndex = 0;
             ramBox.SelectedIndex = 0;
+            graphicsBox.SelectedIndex = 0;
+            storageBox.SelectedIndex = 0;
+            powerBox.SelectedIndex = 0;
+        }
+
+        private void LoadParts()
+        {
+            // Fictional parts and fixed sample prices keep the demo simple.
+            cpuBox.Items.Add(new CPU("CPU A", 150m, "Socket A"));
+            cpuBox.Items.Add(new CPU("CPU B", 200m, "Socket B"));
+
+            motherboardBox.Items.Add(
+                new Motherboard("Motherboard A", 100m, "Socket A", "DDR4"));
+            motherboardBox.Items.Add(
+                new Motherboard("Motherboard B", 140m, "Socket B", "DDR5"));
+            motherboardBox.Items.Add(
+                new Motherboard("Motherboard A Plus", 160m, "Socket A", "DDR5"));
+
+            ramBox.Items.Add(new RAM("16 GB RAM", 40m, "DDR4", 16));
+            ramBox.Items.Add(new RAM("32 GB RAM", 70m, "DDR5", 32));
+
+            graphicsBox.Items.Add(new GraphicsCard("Graphics 8", 250m, 8));
+            graphicsBox.Items.Add(new GraphicsCard("Graphics 12", 350m, 12));
+
+            storageBox.Items.Add(new Storage("500 GB SSD", 40m, 500));
+            storageBox.Items.Add(new Storage("1000 GB SSD", 70m, 1000));
+
+            powerBox.Items.Add(new PowerSupply("650 W PSU", 60m, 650));
+            powerBox.Items.Add(new PowerSupply("750 W PSU", 85m, 750));
+        }
+
+        private void PartChanged(object sender, EventArgs e)
+        {
+            // All six dropdowns use this event.
+            ComboBox changedBox = (ComboBox)sender;
+            ComputerComponent selectedPart =
+                changedBox.SelectedItem as ComputerComponent;
+
+            if (selectedPart != null)
+            {
+                // Polymorphism: calls the override for the actual part type.
+                detailsLabel.Text = selectedPart.GetDetails();
+            }
+
+            UpdateBuild();
         }
 
         private void calculateButton_Click(object sender, EventArgs e)
         {
-            int cpuPrice;
-            int motherboardPrice;
-            int ramPrice;
-
-            // Find the price of each selected part.
-            if (cpuBox.SelectedIndex == 0)
-            {
-                cpuPrice = 150;
-            }
-            else
-            {
-                cpuPrice = 200;
-            }
-
-            if (motherboardBox.SelectedIndex == 0)
-            {
-                motherboardPrice = 100;
-            }
-            else
-            {
-                motherboardPrice = 140;
-            }
-
-            if (ramBox.SelectedIndex == 0)
-            {
-                ramPrice = 40;
-            }
-            else
-            {
-                ramPrice = 70;
-            }
-
-            int total = cpuPrice + motherboardPrice + ramPrice;
-            totalLabel.Text = "Total: $" + total.ToString("0.00");
+            UpdateBuild();
         }
 
-        // Next steps:
-        // Add the component classes from the proposal.
-        // Add graphics card, storage, and power supply choices.
-        // Add CPU socket and RAM compatibility checks.
+        private void UpdateBuild()
+        {
+            // Store the selected objects in the PCBuild object.
+            currentBuild.Processor = cpuBox.SelectedItem as CPU;
+            currentBuild.Board = motherboardBox.SelectedItem as Motherboard;
+            currentBuild.Memory = ramBox.SelectedItem as RAM;
+            currentBuild.Graphics = graphicsBox.SelectedItem as GraphicsCard;
+            currentBuild.Drive = storageBox.SelectedItem as Storage;
+            currentBuild.Power = powerBox.SelectedItem as PowerSupply;
+
+            totalLabel.Text = "Total: $"
+                + currentBuild.CalculateTotal().ToString("0.00");
+
+            List<string> messages = currentBuild.CheckCompatibility();
+
+            if (messages.Count == 0)
+            {
+                compatibilityLabel.Text =
+                    "Both checks passed.\r\n\r\nCPU socket matches."
+                    + "\r\nRAM generation matches.";
+                compatibilityLabel.ForeColor = Color.DarkGreen;
+            }
+            else
+            {
+                compatibilityLabel.Text = "";
+                compatibilityLabel.ForeColor = Color.DarkRed;
+
+                foreach (string message in messages)
+                {
+                    compatibilityLabel.Text += message + "\r\n\r\n";
+                }
+            }
+        }
     }
 }
